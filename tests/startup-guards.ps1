@@ -1,7 +1,8 @@
 param(
     [string]$Assembly = (Join-Path $PSScriptRoot '..\src\ContosoUniversity.API\bin\Release\net6.0\ContosoUniversity.API.dll'),
     [string]$DotnetPath = (Get-Command dotnet -CommandType Application -TotalCount 1).Source,
-    [string]$JUnitReport
+    [string]$JUnitReport,
+    [switch]$DefaultEnvironmentOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -94,6 +95,13 @@ $cases = @(
         MustNotContain = 'test-secret-marker'
     }
 )
+
+if ($DefaultEnvironmentOnly) {
+    $cases = @($cases | Where-Object Name -eq 'Default non-Development is closed')
+    if ($cases.Count -ne 1) {
+        throw 'Expected exactly one default environment startup guard.'
+    }
+}
 
 $failures = 0
 if ($JUnitReport) {
