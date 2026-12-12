@@ -1,36 +1,65 @@
-name: Contoso-Repository-Bootstrap-$(Date:yyyyMMdd).$(Rev:r)
+name: Contoso-Backend-$(Date:yyyyMMdd).$(Rev:r)
 
-trigger: none
-pr: none
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
 
 pool:
   vmImage: windows-latest
 
 jobs:
-  - job: VerifyBootstrapTree
-    displayName: Verify repository bootstrap metadata only
-    timeoutInMinutes: 5
+  - job: BackendBaseline
+    displayName: Build and verify backend baseline
+    timeoutInMinutes: 15
     steps:
       - checkout: self
         clean: true
         persistCredentials: false
-        fetchDepth: 1
-        fetchTags: false
-        submodules: false
+
+      - task: UseDotNet@2
+        displayName: Install SDK for isolated .NET 6 startup tests
+        inputs:
+          packageType: sdk
+          version: 6.0.428
+
+      - task: UseDotNet@2
+        displayName: Install repository build SDK
+        inputs:
+          packageType: sdk
+          useGlobalJson: true
 
       - pwsh: |
-          $ErrorActionPreference = 'Stop'
-          $entries = @(git ls-tree --full-tree --format='%(objectmode) %(path)' HEAD)
-          if ($LASTEXITCODE -ne 0) { throw 'Could not read the checked-out Git tree.' }
-          if ($entries.Count -ne 2 -or
-              '100644 README.md' -cnotin $entries -or
-              '100644 azure-pipelines.yml' -cnotin $entries) {
-            throw 'Bootstrap must contain only regular README.md and azure-pipelines.yml files.'
-          }
-          $title = Get-Content -LiteralPath 'README.md' -TotalCount 1
-          if ($title -cnotin @('# Contoso University Frontend', '# Contoso University Backend')) {
-            throw 'README does not identify a Contoso University application repository.'
-          }
-          'PASS: repository bootstrap metadata only. Application CI was not run.'
-        displayName: Assert the bootstrap file allowlist
-        workingDirectory: $(Build.SourcesDirectory)
+          $project = '.\src\ContosoUniversity.API\ContosoUniversity.API.csproj'
+          dotnet build $project -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish $project -c Release --no-build -o $env:BASELINE_OUTPUT
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\tests\startup-guards.ps1 -Assembly (Join-Path $env:BASELINE_OUTPUT 'ContosoUniversity.API.dll') `
+            -JUnitReport $env:GUARD_REPORT
+        displayName: Build, publish and verify API startup guards
+        env:
+          BASELINE_OUTPUT: $(Build.ArtifactStagingDirectory)\backend
+          GUARD_REPORT: $(Agent.TempDirectory)\contoso-startup-guards.xml
+
+      - task: PublishTestResults@2
+        displayName: Publish backend startup guard results
+        condition: succeededOrFailed()
+        inputs:
+          testResultsFormat: JUnit
+          searchFolder: $(Agent.TempDirectory)
+          testResultsFiles: contoso-startup-guards.xml
+          testRunTitle: Contoso University API Startup Guards
+          failTaskOnFailedTests: true
+          failTaskOnFailureToPublishResults: true
+          failTaskOnMissingResultsFile: true
+          publishRunAttachments: false
+
+      - publish: $(Build.ArtifactStagingDirectory)\backend
+        artifact: backend-local-baseline-$(Build.BuildId)
+        displayName: Publish backend baseline, not a deployment artifact

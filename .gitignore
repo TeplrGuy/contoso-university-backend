@@ -1,0 +1,14 @@
+bin/
+obj/
+artifacts/
+.vs/
+*.user
+*.suo
+.env
+.env.*
+appsettings.Local.json
+*.mdf
+*.ldf
+
+# Compiled agentic workflows are local drafts until their activation review.
+/.github/workflows/
