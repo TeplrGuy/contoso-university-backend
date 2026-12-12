@@ -88,6 +88,13 @@ Once listening, `GET /health/live` does not use SQL. `GET /health/ready`
 performs a bounded SQL read of the student table and returns a generic `503`
 if that check fails. See the [contract](./docs/contracts/http-v1.md#health).
 
+## CI packaging validation
+
+Successful Azure Pipelines validation publishes `backend-package-validation-<build-id>`
+with a flat ZIP of the tested publish output and a `manifest.json` containing
+the source commit, build ID, and ZIP SHA-256. The manifest marks the artifact
+as ineligible for deployment. Retrieve it by the exact build ID, not `latest`.
+
 ## Rollout blockers
 
 - The service fails before startup in every non-Development environment. Do
