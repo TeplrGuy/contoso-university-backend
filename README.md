@@ -17,17 +17,11 @@ dotnet publish .\src\ContosoUniversity.API\ContosoUniversity.API.csproj -c Relea
 .\tests\startup-guards.ps1 -Assembly .\artifacts\backend\ContosoUniversity.API.dll
 ```
 
-`global.json` selects SDK `10.0.405` for the local build and does not change the
-upstream `net6.0` target. Running the framework-dependent output requires the
-.NET and ASP.NET Core 6.0 runtimes (tested with `6.0.36`). EF Core and Bogus
-retain their upstream versions. SqlClient `5.1.9` addresses
-[GHSA-98g6-xh36-x2p7](https://github.com/advisories/GHSA-98g6-xh36-x2p7) in the
-loopback baseline only. Both .NET 6 and the SqlClient 5.1 line are out of
-support; a deployment must use a supported combination.
-
-The build reports `NETSDK1138` for the out-of-support framework. The startup
-guards exercise rejected configurations without connecting to SQL. Verify
-SQL-backed behavior separately against the dedicated fixture.
+`global.json` selects SDK `10.0.405` for the local build. The `net10.0`
+framework-dependent output requires the .NET and ASP.NET Core 10 runtimes.
+The backend uses EF Core 10 and SqlClient 6.1. The startup guards exercise
+rejected configurations without connecting to SQL. Verify SQL-backed behavior
+separately against the dedicated fixture.
 
 Pass `-JUnitReport <path>` to record each startup guard, including failures.
 Without that flag the script stops at the first failure. Azure Pipelines CI for
@@ -78,8 +72,7 @@ if that check fails. See the [contract](./docs/contracts/http-v1.md#health).
 - The service fails before startup in every non-Development environment. Do
   not use Development to host or proxy this unauthenticated API in any shared
   environment.
-- .NET 6 is out of support. A supported-runtime upgrade, dependency security
-  disposition, authenticated service boundary, reviewed schema migration
-  strategy and approved deployment gates are separate work.
+- An authenticated service boundary, reviewed schema migration strategy and
+  approved deployment gates are still required.
 - Merging application source is blocked until independent review and required
   CI checks pass on the protected `main` branch.

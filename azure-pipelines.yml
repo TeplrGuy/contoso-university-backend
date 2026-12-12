@@ -23,12 +23,6 @@ jobs:
         persistCredentials: false
 
       - task: UseDotNet@2
-        displayName: Install SDK for isolated .NET 6 startup tests
-        inputs:
-          packageType: sdk
-          version: 6.0.428
-
-      - task: UseDotNet@2
         displayName: Install repository build SDK
         inputs:
           packageType: sdk
