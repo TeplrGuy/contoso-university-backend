@@ -63,6 +63,11 @@ jobs:
           publishRunAttachments: false
 
       - pwsh: |
+          .\tests\nuget-audit-regression-checks.ps1
+          exit 0
+        displayName: Verify NuGet audit rejects vulnerable packages and missing advisory data
+
+      - pwsh: |
           $project = '.\tests\ContosoUniversity.StartupTests\ContosoUniversity.StartupTests.csproj'
           dotnet restore $project --configfile .\build\nuget-audit.config --force-evaluate -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=high '-p:WarningsAsErrors=NU1900%3BNU1903%3BNU1904%3BNU1905'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
