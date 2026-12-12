@@ -35,6 +35,21 @@ pull requests targeting `main` and commits to `main` publishes the report even
 when a guard fails. Failed guards, missing results, and publication failures
 fail the job.
 
+CI also publishes the `Contoso University API Startup Safety` VSTest result
+and `backend-startup-tests` bundle for the default-environment case. The test
+uses the same PowerShell assertion and the API build from that CI run, without
+connecting to SQL or deploying anything. The bundle requires PowerShell 7,
+.NET 10 for the test host, and the .NET/ASP.NET Core 6 runtime for the API.
+To replay it on Windows after downloading it:
+
+```powershell
+dotnet vstest .\backend-startup-tests\ContosoUniversity.StartupTests.dll /TestAdapterPath:.\backend-startup-tests
+```
+
+Associate the new VSTest result with the CI-only case before configuring
+Test Plans on-demand execution. Publishing this result does not mark a
+Test Plans point or satisfy hosted acceptance.
+
 ## Run only with an isolated synthetic fixture
 
 For x64 LocalDB on an ARM64 Windows machine, publish using `-r win-x64

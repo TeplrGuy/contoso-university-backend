@@ -67,6 +67,43 @@ jobs:
           exit 0
         displayName: Verify NuGet audit rejects vulnerable packages and missing advisory data
 
+      - pwsh: |
+          $project = '.\tests\ContosoUniversity.StartupTests\ContosoUniversity.StartupTests.csproj'
+          dotnet restore $project --configfile .\build\nuget-audit.config --force-evaluate -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=high '-p:WarningsAsErrors=NU1900%3BNU1903%3BNU1904%3BNU1905'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build $project -c Release --no-restore -o $env:TEST_BUNDLE
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item -LiteralPath $env:BASELINE_OUTPUT -Destination (Join-Path $env:TEST_BUNDLE 'api') -Recurse
+        displayName: Build VSTest bundle for the default environment guard
+        env:
+          BASELINE_OUTPUT: $(Build.ArtifactStagingDirectory)\backend
+          TEST_BUNDLE: $(Build.ArtifactStagingDirectory)\startup-tests
+
+      - pwsh: |
+          $assembly = Join-Path $env:TEST_BUNDLE 'ContosoUniversity.StartupTests.dll'
+          dotnet vstest $assembly "/TestAdapterPath:$env:TEST_BUNDLE" "/ResultsDirectory:$env:AGENT_TEMPDIRECTORY" '/Logger:trx;LogFileName=contoso-startup-vstest.trx' -- RunConfiguration.TreatNoTestsAsError=true
+          exit $LASTEXITCODE
+        displayName: Run discoverable API startup test
+        env:
+          TEST_BUNDLE: $(Build.ArtifactStagingDirectory)\startup-tests
+
+      - task: PublishTestResults@2
+        displayName: Publish discoverable API startup test result
+        condition: succeededOrFailed()
+        inputs:
+          testResultsFormat: VSTest
+          searchFolder: $(Agent.TempDirectory)
+          testResultsFiles: contoso-startup-vstest.trx
+          testRunTitle: Contoso University API Startup Safety
+          failTaskOnFailedTests: true
+          failTaskOnFailureToPublishResults: true
+          failTaskOnMissingResultsFile: true
+          publishRunAttachments: false
+
       - publish: $(Build.ArtifactStagingDirectory)\backend
         artifact: backend-local-baseline-$(Build.BuildId)
         displayName: Publish backend baseline, not a deployment artifact
+
+      - publish: $(Build.ArtifactStagingDirectory)\startup-tests
+        artifact: backend-startup-tests
+        displayName: Publish CI-only VSTest bundle, not a deployment artifact
