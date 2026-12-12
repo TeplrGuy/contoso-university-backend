@@ -107,3 +107,33 @@ jobs:
       - publish: $(Build.ArtifactStagingDirectory)\startup-tests
         artifact: backend-startup-tests
         displayName: Publish CI-only VSTest bundle, not a deployment artifact
+
+      - pwsh: |
+          $ErrorActionPreference = 'Stop'
+          $output = New-Item -ItemType Directory -Path $env:PACKAGE_OUTPUT
+          $archive = Join-Path $output.FullName "backend-$env:BUILD_BUILDID.zip"
+          [IO.Compression.ZipFile]::CreateFromDirectory($env:BASELINE_OUTPUT, $archive)
+          $zip = [IO.Compression.ZipFile]::OpenRead($archive)
+          try {
+            foreach ($name in 'ContosoUniversity.API.dll', 'ContosoUniversity.API.runtimeconfig.json') {
+              if ($null -eq $zip.GetEntry($name)) { throw "Missing application file at ZIP root: $name" }
+            }
+          } finally {
+            $zip.Dispose()
+          }
+          [ordered]@{
+            application = 'backend'
+            buildId = $env:BUILD_BUILDID
+            sourceVersion = $env:BUILD_SOURCEVERSION
+            archive = Split-Path -Leaf $archive
+            sha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+            releaseEligible = $false
+          } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $output.FullName 'manifest.json') -Encoding utf8
+        displayName: Verify backend ZIP and record build provenance
+        env:
+          BASELINE_OUTPUT: $(Build.ArtifactStagingDirectory)\backend
+          PACKAGE_OUTPUT: $(Build.ArtifactStagingDirectory)\backend-package-validation
+
+      - publish: $(Build.ArtifactStagingDirectory)\backend-package-validation
+        artifact: backend-package-validation-$(Build.BuildId)
+        displayName: Publish backend packaging validation, not a deployment artifact
