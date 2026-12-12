@@ -49,8 +49,14 @@ public sealed class StartupSafetyTests
         }
 
         var stdout = await output;
-        await error;
-        Assert.AreEqual(0, process.ExitCode, "The default environment guard failed.");
+        var stderr = await error;
+        var diagnostics = stderr.Trim();
+        if (diagnostics.Length > 2048)
+        {
+            diagnostics = diagnostics[..2048] + "... [truncated]";
+        }
+
+        Assert.AreEqual(0, process.ExitCode, $"The default environment guard failed. {diagnostics}");
         StringAssert.Contains(stdout, "PASS: Default non-Development is closed");
     }
 }
