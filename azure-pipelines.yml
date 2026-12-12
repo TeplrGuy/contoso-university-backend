@@ -36,7 +36,9 @@ jobs:
 
       - pwsh: |
           $project = '.\src\ContosoUniversity.API\ContosoUniversity.API.csproj'
-          dotnet build $project -c Release
+          dotnet restore $project --configfile .\build\nuget-audit.config --force-evaluate -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=high '-p:WarningsAsErrors=NU1900%3BNU1903%3BNU1904%3BNU1905'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build $project -c Release --no-restore
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet publish $project -c Release --no-build -o $env:BASELINE_OUTPUT
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
