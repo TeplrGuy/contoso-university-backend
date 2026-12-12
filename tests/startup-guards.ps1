@@ -79,6 +79,15 @@ $cases = @(
         Expected = "Set $connectionVariable"
     }
     @{
+        Name = 'Default shared LocalDB instance is rejected'
+        Environment = @{
+            ASPNETCORE_ENVIRONMENT = 'Development'
+            ASPNETCORE_URLS = 'http://127.0.0.1:0'
+            $connectionVariable = 'Server=(localdb)\MSSQLLocalDB;Initial Catalog=ContosoUniversityFixture;Integrated Security=True'
+        }
+        Expected = 'dedicated, non-default private LocalDB instance'
+    }
+    @{
         Name = 'Malformed SQL configuration is redacted'
         Environment = @{ ASPNETCORE_ENVIRONMENT = 'Development'; $connectionVariable = 'test-secret-marker' }
         Expected = 'Invalid SQL configuration'
