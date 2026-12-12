@@ -1,4 +1,85 @@
 # Contoso University Backend
 
-This repository is reserved for the Contoso University API.
-Application source is not part of this bootstrap.
+The API owns students, instructors, courses, departments and the SQL schema.
+The [v1 HTTP contract](./docs/contracts/http-v1.md) documents the existing
+consumer interface. This is a local service split, not a modernization or a
+deployable release. See [source attribution](./NOTICE.md).
+
+## Build and validate
+
+Run these commands from the repository root in PowerShell:
+
+```powershell
+dotnet --version
+dotnet build .\src\ContosoUniversity.API\ContosoUniversity.API.csproj -c Release
+.\tests\startup-guards.ps1
+dotnet publish .\src\ContosoUniversity.API\ContosoUniversity.API.csproj -c Release --no-restore -o .\artifacts\backend
+.\tests\startup-guards.ps1 -Assembly .\artifacts\backend\ContosoUniversity.API.dll
+```
+
+`global.json` selects SDK `10.0.405` for the local build and does not change the
+upstream `net6.0` target. Running the framework-dependent output requires the
+.NET and ASP.NET Core 6.0 runtimes (tested with `6.0.36`). EF Core and Bogus
+retain their upstream versions. SqlClient `5.1.9` addresses
+[GHSA-98g6-xh36-x2p7](https://github.com/advisories/GHSA-98g6-xh36-x2p7) in the
+loopback baseline only. Both .NET 6 and the SqlClient 5.1 line are out of
+support; a deployment must use a supported combination.
+
+The build reports `NETSDK1138` for the out-of-support framework. The startup
+guards exercise rejected configurations without connecting to SQL. Verify
+SQL-backed behavior separately against the dedicated fixture.
+
+Pass `-JUnitReport <path>` to record each startup guard, including failures.
+Without that flag the script stops at the first failure. Azure Pipelines CI for
+pull requests targeting `main` and commits to `main` publishes the report even
+when a guard fails. Failed guards, missing results, and publication failures
+fail the job.
+
+## Run only with an isolated synthetic fixture
+
+For x64 LocalDB on an ARM64 Windows machine, publish using `-r win-x64
+--self-contained false` and start the DLL with an x64 .NET host. Pass that host
+to `startup-guards.ps1 -DotnetPath` when testing this runtime-specific output.
+
+1. Prepare and start a uniquely named private SQL Server LocalDB instance under
+   your Windows account. Choose a new database name. Never use a default or
+   shared instance or attach an existing data file.
+1. Set the process-scoped variable `ConnectionStrings__ContosoUniversityAPIContext`
+   to your fixture configuration. It must specify `Server` as `(localdb)\<instance>`,
+   name the `Database` explicitly, and use `Integrated Security=True`.
+   Instance names may contain letters, digits, hyphens and underscores. No
+   configuration file fallback or SQL credentials are accepted. Do not copy
+   fixture settings into source, shell history, chat or logs.
+1. Run the published backend in the same process environment:
+
+   ```powershell
+   $env:ASPNETCORE_ENVIRONMENT = 'Development'
+   $env:ASPNETCORE_URLS = 'http://127.0.0.1:0'
+   dotnet .\artifacts\backend\ContosoUniversity.API.dll
+   ```
+
+`0` lets Kestrel select a free port; use the actual loopback address in its
+startup output. Without `ASPNETCORE_URLS`, it binds `http://127.0.0.1:5080`.
+Only IPv4 loopback HTTP is supported. If your shell already sets
+`DOTNET_ENVIRONMENT`, ensure it does not override `Development`.
+
+Startup preserves the upstream `EnsureCreatedAsync` and synthetic Bogus seed
+before the listener starts. It is not a migration mechanism; do not use it on
+an existing or customer database. The seed checks for any student before
+inserting. A partially initialized fixture should be replaced, not reused.
+After testing, stop the app and dispose of only your dedicated fixture.
+
+Once listening, `GET /health/live` does not use SQL. `GET /health/ready`
+performs a bounded SQL read of the student table and returns a generic `503`
+if that check fails. See the [contract](./docs/contracts/http-v1.md#health).
+
+## Rollout blockers
+
+- The service fails before startup in every non-Development environment. Do
+  not use Development to host or proxy this unauthenticated API in any shared
+  environment.
+- .NET 6 is out of support. A supported-runtime upgrade, dependency security
+  disposition, authenticated service boundary, reviewed schema migration
+  strategy and approved deployment gates are separate work.
+- Merging application source is blocked until independent review and required
+  CI checks pass on the protected `main` branch.
