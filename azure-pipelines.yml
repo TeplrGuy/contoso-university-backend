@@ -1,0 +1,36 @@
+name: Contoso-Repository-Bootstrap-$(Date:yyyyMMdd).$(Rev:r)
+
+trigger: none
+pr: none
+
+pool:
+  vmImage: windows-latest
+
+jobs:
+  - job: VerifyBootstrapTree
+    displayName: Verify repository bootstrap metadata only
+    timeoutInMinutes: 5
+    steps:
+      - checkout: self
+        clean: true
+        persistCredentials: false
+        fetchDepth: 1
+        fetchTags: false
+        submodules: false
+
+      - pwsh: |
+          $ErrorActionPreference = 'Stop'
+          $entries = @(git ls-tree --full-tree --format='%(objectmode) %(path)' HEAD)
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the checked-out Git tree.' }
+          if ($entries.Count -ne 2 -or
+              '100644 README.md' -cnotin $entries -or
+              '100644 azure-pipelines.yml' -cnotin $entries) {
+            throw 'Bootstrap must contain only regular README.md and azure-pipelines.yml files.'
+          }
+          $title = Get-Content -LiteralPath 'README.md' -TotalCount 1
+          if ($title -cnotin @('# Contoso University Frontend', '# Contoso University Backend')) {
+            throw 'README does not identify a Contoso University application repository.'
+          }
+          'PASS: repository bootstrap metadata only. Application CI was not run.'
+        displayName: Assert the bootstrap file allowlist
+        workingDirectory: $(Build.SourcesDirectory)
