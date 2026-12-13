@@ -99,6 +99,8 @@ against the tested publish directory without extraction. It rejects missing,
 extra, unsafe, linked, duplicate, altered, or corrupt entries. This does not
 authenticate the build or artifact origin, verify approvals or branch checks,
 or make the package eligible for deployment.
+Unsafe paths include Windows reserved device names and their filename aliases,
+including COM and LPT names with superscript 1, 2 or 3, in files or directories.
 
 Run the focused checks with
 `python -m unittest discover -s tests -p test_verify_package.py -v`.

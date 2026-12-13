@@ -56,6 +56,36 @@ class PackageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(archive([("nested/", b""), ("nested/", b"")]), {}, {"nested"})
 
+    def test_windows_superscript_device_names_are_rejected(self):
+        for prefix in ("COM", "lpt"):
+            for digit in "\u00b9\u00b2\u00b3":
+                for name in (f"{prefix}{digit}.dll", f"{prefix}{digit}/app.dll"):
+                    with self.subTest(name=name), self.assertRaises(ValueError):
+                        parents = {name.split("/")[0]} if "/" in name else set()
+                        verify(archive([(name, b"app")]), {name: source(b"app")}, parents)
+
+        name = "COM\u2074.dll"
+        verify(archive([(name, b"app")]), {name: source(b"app")}, set())
+
+    def test_inventory_rejects_windows_superscript_device_name(self):
+        root = Path(__file__).resolve().parents[1] / "build"
+        entry = Mock()
+        entry.name = "LPT\u00b9.config"
+        scan = Mock()
+        scan.__enter__ = Mock(return_value=iter([entry]))
+        scan.__exit__ = Mock(return_value=False)
+        with patch("verify_package.os.scandir", return_value=scan), self.assertRaises(ValueError):
+            inventory(root)
+
+    def test_windows_device_names_with_extensions_and_spaces_are_rejected(self):
+        for name in ("CONIN$.txt", "conout$.dat", "NUL .txt", "com1  .dll",
+                     "LPT\u00b2 .txt"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                verify(archive([(name, b"app")]), {name: source(b"app")}, set())
+
+        name = "COM4\u00a0.txt"
+        verify(archive([(name, b"app")]), {name: source(b"app")}, set())
+
     def test_symlink_and_inconsistent_entry_types_fail(self):
         for mode, name in ((stat.S_IFLNK, "app.dll"),
                            (stat.S_IFDIR, "app.dll"), (stat.S_IFREG, "folder/")):

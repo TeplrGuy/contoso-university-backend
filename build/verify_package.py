@@ -17,12 +17,13 @@ def safe_path(name, directory=False):
             raise ValueError(f"Invalid directory path: {name!r}")
         name = name[:-1]
     parts = name.split("/")
-    reserved = {"CON", "PRN", "AUX", "NUL"}
-    reserved.update(f"{prefix}{n}" for prefix in ("COM", "LPT") for n in range(1, 10))
+    reserved = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
+    reserved.update(f"{prefix}{n}" for prefix in ("COM", "LPT")
+                    for n in "123456789\u00b9\u00b2\u00b3")
     for part in parts:
         if (not part or part in (".", "..") or part[-1] in (".", " ")
                 or any(ord(char) < 32 or char in '<>:"|?*' for char in part)
-                or part.split(".")[0].upper() in reserved):
+                or part.split(".")[0].rstrip(" ").upper() in reserved):
             raise ValueError(f"Unsafe archive path: {name!r}")
     return name
 
