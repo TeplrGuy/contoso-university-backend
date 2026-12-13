@@ -28,7 +28,7 @@ tools:
     mode: local
     toolsets: [issues, repos]
 safe-outputs:
-  staged: true
+  staged: false
   create-issue: false
   report-issues: false
   report-failure-as-issue: false
@@ -38,6 +38,7 @@ safe-outputs:
   threat-detection:
     report-as-issue: false
   add-comment:
+    pull-requests: false
     target: triggering
     replace-older-comments: true
     max: 1
