@@ -56,6 +56,18 @@ class PackageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(archive([("nested/", b""), ("nested/", b"")]), {}, {"nested"})
 
+    def test_alternate_data_stream_paths_are_rejected(self):
+        for name in ("app.dll:payload", "nested/config.json:payload",
+                     "app.dll:payload:$DATA"):
+            with self.subTest(name=name):
+                parents = {"nested"} if "/" in name else set()
+                files = {name: source(b"app")}
+                with self.assertRaisesRegex(ValueError, "Unsafe archive path"):
+                    verify(archive([(name, b"app")]), files, parents)
+
+        verify(archive([("nested/config.json", b"app")]),
+               {"nested/config.json": source(b"app")}, {"nested"})
+
     def test_windows_superscript_device_names_are_rejected(self):
         for prefix in ("COM", "lpt"):
             for digit in "\u00b9\u00b2\u00b3":
