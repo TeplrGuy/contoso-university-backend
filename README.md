@@ -105,6 +105,22 @@ including COM and LPT names with superscript 1, 2 or 3, in files or directories.
 Run the focused checks with
 `python -m unittest discover -s tests -p test_verify_package.py -v`.
 
+## Bounded repository automation
+
+Issue triage may publish one replaceable advisory comment on the triggering
+issue, only for trusted human senders. The maintainer-dispatched test improver
+runs from `main` and may open one draft PR changing only
+`tests/startup-guards.ps1`, after running the existing startup checks. Both
+retain read-only agent jobs, threat detection and their existing AI-credit/time
+limits. They cannot merge, deploy or update Azure Boards; Boards remains
+authoritative for acceptance. The separately dispatched PR-review workflow
+remains preview-only while its diff integrity restriction is unresolved.
+Native automatic Copilot review is advisory and does not replace required
+human approval or Azure Pipelines CI. Only synthetic, non-sensitive repository
+context is permitted; never include secrets or customer data. A successful
+agent job is not proof of a published comment, a created PR or passing
+independent tests: inspect the actual output.
+
 ## Rollout blockers
 
 - The service fails before startup in every non-Development environment. Do
