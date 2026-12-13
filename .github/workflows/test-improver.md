@@ -13,7 +13,9 @@ permissions:
   copilot-requests: write
 checkout:
   ref: ${{ github.event.repository.default_branch }}
-engine: copilot
+engine:
+  id: copilot
+  args: ["--assisted-approval"]
 timeout-minutes: 15
 max-turns: 12
 max-ai-credits: 8
