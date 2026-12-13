@@ -109,6 +109,11 @@ jobs:
         displayName: Publish CI-only VSTest bundle, not a deployment artifact
 
       - pwsh: |
+          python -m unittest discover -s tests -p test_verify_package.py -v
+          exit $LASTEXITCODE
+        displayName: Test backend package integrity verifier
+
+      - pwsh: |
           $ErrorActionPreference = 'Stop'
           $output = New-Item -ItemType Directory -Path $env:PACKAGE_OUTPUT
           $archive = Join-Path $output.FullName "backend-$env:BUILD_BUILDID.zip"
@@ -121,6 +126,8 @@ jobs:
           } finally {
             $zip.Dispose()
           }
+          python .\build\verify_package.py --archive $archive --publish-directory $env:BASELINE_OUTPUT
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [ordered]@{
             application = 'backend'
             buildId = $env:BUILD_BUILDID
@@ -129,7 +136,7 @@ jobs:
             sha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
             releaseEligible = $false
           } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $output.FullName 'manifest.json') -Encoding utf8
-        displayName: Verify backend ZIP and record build provenance
+        displayName: Verify backend ZIP and record build metadata
         env:
           BASELINE_OUTPUT: $(Build.ArtifactStagingDirectory)\backend
           PACKAGE_OUTPUT: $(Build.ArtifactStagingDirectory)\backend-package-validation

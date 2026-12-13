@@ -94,6 +94,14 @@ Successful Azure Pipelines validation publishes `backend-package-validation-<bui
 with a flat ZIP of the tested publish output and a `manifest.json` containing
 the source commit, build ID, and ZIP SHA-256. The manifest marks the artifact
 as ineligible for deployment. Retrieve it by the exact build ID, not `latest`.
+Before writing the manifest, CI compares archive paths and SHA-256 file contents
+against the tested publish directory without extraction. It rejects missing,
+extra, unsafe, linked, duplicate, altered, or corrupt entries. This does not
+authenticate the build or artifact origin, verify approvals or branch checks,
+or make the package eligible for deployment.
+
+Run the focused checks with
+`python -m unittest discover -s tests -p test_verify_package.py -v`.
 
 ## Rollout blockers
 
