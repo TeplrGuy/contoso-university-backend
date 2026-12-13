@@ -24,11 +24,7 @@ stages:
           - download: backendBuild
             artifact: backend-startup-tests
 
-          - task: VisualStudioTestPlatformInstaller@1
-            displayName: Install Visual Studio Test Platform
-            inputs:
-              packageFeedSelector: nugetOrg
-              versionSelector: latestStable
+          - template: build/test-plans-runtime.yml
 
           - task: VSTest@3
             displayName: Run selected Test Plans tests
