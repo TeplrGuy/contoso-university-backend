@@ -1,5 +1,9 @@
 # Contoso University Backend
 
+The repository includes a bounded [agentic task-to-PR demonstration](docs/agentic-task-to-pr.md)
+that converts one approved issue into a minimal, tested draft PR while preserving
+human merge ownership and independent review/security gates.
+
 The API owns students, instructors, courses, departments and the SQL schema.
 The [v1 HTTP contract](./docs/contracts/http-v1.md) documents the existing
 consumer interface. This is a local service split, not a modernization or a
