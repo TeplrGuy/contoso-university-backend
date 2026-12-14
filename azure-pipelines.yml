@@ -38,6 +38,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\tests\startup-guards.ps1 -Assembly (Join-Path $env:BASELINE_OUTPUT 'ContosoUniversity.API.dll') `
             -JUnitReport $env:GUARD_REPORT
+          .\tests\dev-hosting-smoke.ps1 -Assembly (Join-Path $env:BASELINE_OUTPUT 'ContosoUniversity.API.dll')
         displayName: Build, publish and verify API startup guards
         env:
           BASELINE_OUTPUT: $(Build.ArtifactStagingDirectory)\backend
@@ -122,22 +123,38 @@ jobs:
           }
           python .\build\verify_package.py --archive $archive --publish-directory $env:BASELINE_OUTPUT
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $runtime = Get-Content (Join-Path $env:BASELINE_OUTPUT 'ContosoUniversity.API.runtimeconfig.json') -Raw | ConvertFrom-Json
+          if ($runtime.runtimeOptions.tfm -ne 'net10.0') { throw 'Dev requires the supported .NET 10 runtime.' }
+          Copy-Item -LiteralPath '.\database' -Destination (Join-Path $output.FullName 'database') -Recurse
+          $schemaScripts = @(Get-ChildItem (Join-Path $output.FullName 'database') -Filter '*.sql' | Sort-Object Name | ForEach-Object {
+            [ordered]@{ path = "database/$($_.Name)"; sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+          })
+          if ($schemaScripts.Count -ne 3) { throw 'Expected three reviewed Dev database scripts.' }
+          $eligible = $env:BUILD_SOURCEBRANCH -eq 'refs/heads/main' -and `
+            $env:BUILD_REASON -ne 'PullRequest' -and `
+            $env:BUILD_REPOSITORY_NAME -eq 'TeplrGuy/contoso-university-backend' -and `
+            $env:BUILD_SOURCEVERSION -match '^[0-9a-f]{40}$'
           [ordered]@{
             application = 'backend'
             buildId = $env:BUILD_BUILDID
             sourceVersion = $env:BUILD_SOURCEVERSION
             archive = Split-Path -Leaf $archive
             sha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-            releaseEligible = $false
+            releaseEligible = [bool]$eligible
+            allowedEnvironment = 'Dev'
+            productionEligible = $false
+            sourceBranch = $env:BUILD_SOURCEBRANCH
+            repository = $env:BUILD_REPOSITORY_NAME
+            schemaScripts = $schemaScripts
           } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $output.FullName 'manifest.json') -Encoding utf8
-        displayName: Verify backend ZIP and record build metadata
+        displayName: Verify Dev backend ZIP, schema assets and protected-main provenance
         env:
           BASELINE_OUTPUT: $(Build.ArtifactStagingDirectory)\backend
           PACKAGE_OUTPUT: $(Build.ArtifactStagingDirectory)\backend-package-validation
 
       - publish: $(Build.ArtifactStagingDirectory)\backend-package-validation
         artifact: backend-package-validation-$(Build.BuildId)
-        displayName: Publish backend packaging validation, not a deployment artifact
+        displayName: Publish immutable backend candidate (Dev only after all build jobs pass)
 
   - job: TestPlansRunnerValidation
     displayName: Verify Test Plans runner dependencies
@@ -159,5 +176,5 @@ jobs:
           searchFolder: '$(Pipeline.Workspace)\backend-startup-tests'
           vsTestVersion: toolsInstaller
           failOnMinTestsNotRun: true
-          minimumExpectedTests: 1
+          minimumExpectedTests: 4
           testRunTitle: Contoso University Test Plans Runner Validation
