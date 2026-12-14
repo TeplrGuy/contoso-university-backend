@@ -26,7 +26,7 @@ namespace ContosoUniversity.API.Data
                 await using var connection = new SqlConnection(_connectionString);
                 await connection.OpenAsync(cancellationToken);
                 await using var command = connection.CreateCommand();
-                command.CommandText = "SELECT TOP (1) 1 FROM tbl_Student";
+                command.CommandText = "SELECT TOP (1) 1 FROM tbl_Student; SELECT TOP (1) 1 FROM tbl_Instructor; SELECT TOP (1) 1 FROM tbl_Department; SELECT TOP (1) 1 FROM tbl_Course; SELECT TOP (1) 1 FROM tbl_StudentCourse;";
                 command.CommandTimeout = 2;
                 await command.ExecuteScalarAsync(cancellationToken);
                 return HealthCheckResult.Healthy();

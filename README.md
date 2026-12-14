@@ -6,8 +6,9 @@ human merge ownership and independent review/security gates.
 
 The API owns students, instructors, courses, departments and the SQL schema.
 The [v1 HTTP contract](./docs/contracts/http-v1.md) documents the existing
-consumer interface. This is a local service split, not a modernization or a
-deployable release. See [source attribution](./NOTICE.md).
+consumer interface. Explicit read-only AzureDev hosting is described in the
+[Dev deployment contract](./docs/dev-app-service.md); Production remains blocked.
+See [source attribution](./NOTICE.md).
 
 ## Build and validate
 
@@ -21,17 +22,11 @@ dotnet publish .\src\ContosoUniversity.API\ContosoUniversity.API.csproj -c Relea
 .\tests\startup-guards.ps1 -Assembly .\artifacts\backend\ContosoUniversity.API.dll
 ```
 
-`global.json` selects SDK `10.0.405` for the local build and does not change the
-upstream `net6.0` target. Running the framework-dependent output requires the
-.NET and ASP.NET Core 6.0 runtimes (tested with `6.0.36`). EF Core and Bogus
-retain their upstream versions. SqlClient `5.1.9` addresses
-[GHSA-98g6-xh36-x2p7](https://github.com/advisories/GHSA-98g6-xh36-x2p7) in the
-loopback baseline only. Both .NET 6 and the SqlClient 5.1 line are out of
-support; a deployment must use a supported combination.
-
-The build reports `NETSDK1138` for the out-of-support framework. The startup
-guards exercise rejected configurations without connecting to SQL. Verify
-SQL-backed behavior separately against the dedicated fixture.
+`global.json` selects SDK `10.0.405` for the local build. The `net10.0`
+framework-dependent output requires the .NET and ASP.NET Core 10 runtimes.
+The backend uses EF Core 10 and SqlClient 6.1. The startup guards exercise
+rejected configurations without connecting to SQL. Verify SQL-backed behavior
+separately against the dedicated fixture.
 
 Pass `-JUnitReport <path>` to record each startup guard, including failures.
 Without that flag the script stops at the first failure. Azure Pipelines CI for
@@ -43,7 +38,8 @@ CI also publishes the `Contoso University API Startup Safety` VSTest result
 and `backend-startup-tests` bundle for the default-environment case. The test
 uses the same PowerShell assertion and the API build from that CI run, without
 connecting to SQL or deploying anything. The bundle requires PowerShell 7,
-.NET 10 for the test host, and the .NET/ASP.NET Core 6 runtime for the API.
+.NET/ASP.NET Core 10 for the API and test host. The full bundle also includes
+signed-token and isolated SQL integration checks; see the Dev contract.
 To replay it on Windows after downloading it:
 
 ```powershell
@@ -97,7 +93,9 @@ if that check fails. See the [contract](./docs/contracts/http-v1.md#health).
 Successful Azure Pipelines validation publishes `backend-package-validation-<build-id>`
 with a flat ZIP of the tested publish output and a `manifest.json` containing
 the source commit, build ID, and ZIP SHA-256. The manifest marks the artifact
-as ineligible for deployment. Retrieve it by the exact build ID, not `latest`.
+as ineligible on PR builds; verified mainline candidates are Dev-only. Retrieve
+it by the exact successful build ID, not `latest`, and validate the source,
+native gates, hashes and allowed environment as described in the Dev contract.
 Before writing the manifest, CI compares archive paths and SHA-256 file contents
 against the tested publish directory without extraction. It rejects missing,
 extra, unsafe, linked, duplicate, altered, or corrupt entries. This does not
@@ -127,11 +125,10 @@ independent tests: inspect the actual output.
 
 ## Rollout blockers
 
-- The service fails before startup in every non-Development environment. Do
-  not use Development to host or proxy this unauthenticated API in any shared
-  environment.
-- .NET 6 is out of support. A supported-runtime upgrade, dependency security
-  disposition, authenticated service boundary, reviewed schema migration
-  strategy and approved deployment gates are separate work.
+- Only explicit AzureDev may host the read-only authenticated service.
+  Production and other shared environments remain blocked. Never use
+  Development to host or proxy the unauthenticated local API.
+- Real cloud managed-identity, SQL permissions, private-network and frontend
+  integration smoke checks remain required before declaring deployment success.
 - Merging application source is blocked until independent review and required
   CI checks pass on the protected `main` branch.

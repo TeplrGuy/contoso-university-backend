@@ -3,8 +3,10 @@
 This version describes the existing routes; `v1` is the document version, not
 a URL prefix. Use the backend's loopback address as the base URL. JSON uses
 camel-case field names. Identifiers are integers; date/time values are JSON
-strings in ASP.NET Core's default ISO 8601 format. This API has no
-authentication and is restricted to isolated local Development.
+strings in ASP.NET Core's default ISO 8601 format. Isolated local Development
+retains its unauthenticated loopback behavior. Explicit AzureDev requires a
+tenant-bound frontend managed-identity bearer token and `University.Read`;
+all writes are denied in AzureDev. See the [hosting/authentication contract](../dev-app-service.md).
 
 ## Resource routes
 
@@ -62,6 +64,6 @@ be absent or null; use detail `GET` for the projected read DTO.
 | Method and path | Status and `text/plain` body | Meaning |
 |---|---|---|
 | `GET /health/live` | `200 Healthy` | The HTTP process can respond; no SQL access. |
-| `GET /health/ready` | `200 Healthy`; `503 Unhealthy` | The SQL connection and required student table answered a read; failures disclose no SQL or exception details. |
+| `GET /health/ready` | `200 Healthy`; `503 Unhealthy` | The SQL connection and five application tables answered reads; failures disclose no SQL or exception details. |
 
 The listener only starts after the isolated database bootstrap succeeds.
