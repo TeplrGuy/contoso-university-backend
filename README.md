@@ -1,5 +1,10 @@
 # Contoso University Backend
 
+The [agentic task-to-PR proposal](docs/agentic-task-to-pr.md) describes a bounded
+demonstration that would turn one approved issue into a minimal, tested draft PR
+while preserving human merge ownership and independent review/security gates.
+The proposed workflow is not yet included or dispatchable.
+
 The API owns students, instructors, courses, departments and the SQL schema.
 The [v1 HTTP contract](./docs/contracts/http-v1.md) documents the existing
 consumer interface. Explicit read-only AzureDev hosting is described in the
