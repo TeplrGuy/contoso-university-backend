@@ -1,0 +1,36 @@
+name: Contoso-University-TestPlans-$(Date:yyyyMMdd).$(Rev:r)
+
+trigger: none
+pr: none
+
+resources:
+  pipelines:
+    - pipeline: backendBuild
+      source: Contoso University Backend Repository Validation
+      branch: main
+      trigger: none
+
+stages:
+  - stage: TestPlansStartupSafety
+    displayName: Test Plans startup safety
+    jobs:
+      - job: RunSelectedTests
+        displayName: Run selected backend tests from Test Plans
+        pool:
+          vmImage: windows-latest
+        steps:
+          - checkout: none
+
+          - download: backendBuild
+            artifact: backend-startup-tests
+
+          - template: build/test-plans-runtime.yml
+
+          - task: VSTest@3
+            displayName: Run selected Test Plans tests
+            inputs:
+              testSelector: testRun
+              tcmTestRun: '$(test.RunId)'
+              vsTestVersion: toolsInstaller
+              searchFolder: '$(Pipeline.Workspace)\backendBuild\backend-startup-tests'
+              testRunTitle: Contoso University Backend Startup Safety

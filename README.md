@@ -29,6 +29,21 @@ pull requests targeting `main` and commits to `main` publishes the report even
 when a guard fails. Failed guards, missing results, and publication failures
 fail the job.
 
+CI also publishes the `Contoso University API Startup Safety` VSTest result
+and `backend-startup-tests` bundle for the default-environment case. The test
+uses the same PowerShell assertion and the API build from that CI run, without
+connecting to SQL or deploying anything. The bundle requires PowerShell 7,
+.NET 10 for the test host, and the .NET/ASP.NET Core 6 runtime for the API.
+To replay it on Windows after downloading it:
+
+```powershell
+dotnet vstest .\backend-startup-tests\ContosoUniversity.StartupTests.dll /TestAdapterPath:.\backend-startup-tests
+```
+
+Associate the new VSTest result with the CI-only case before configuring
+Test Plans on-demand execution. Publishing this result does not mark a
+Test Plans point or satisfy hosted acceptance.
+
 ## Run only with an isolated synthetic fixture
 
 For x64 LocalDB on an ARM64 Windows machine, publish using `-r win-x64
@@ -66,6 +81,39 @@ After testing, stop the app and dispose of only your dedicated fixture.
 Once listening, `GET /health/live` does not use SQL. `GET /health/ready`
 performs a bounded SQL read of the student table and returns a generic `503`
 if that check fails. See the [contract](./docs/contracts/http-v1.md#health).
+
+## CI packaging validation
+
+Successful Azure Pipelines validation publishes `backend-package-validation-<build-id>`
+with a flat ZIP of the tested publish output and a `manifest.json` containing
+the source commit, build ID, and ZIP SHA-256. The manifest marks the artifact
+as ineligible for deployment. Retrieve it by the exact build ID, not `latest`.
+Before writing the manifest, CI compares archive paths and SHA-256 file contents
+against the tested publish directory without extraction. It rejects missing,
+extra, unsafe, linked, duplicate, altered, or corrupt entries. This does not
+authenticate the build or artifact origin, verify approvals or branch checks,
+or make the package eligible for deployment.
+Unsafe paths include Windows reserved device names and their filename aliases,
+including COM and LPT names with superscript 1, 2 or 3, in files or directories.
+
+Run the focused checks with
+`python -m unittest discover -s tests -p test_verify_package.py -v`.
+
+## Bounded repository automation
+
+Issue triage may publish one replaceable advisory comment on the triggering
+issue, only for trusted human senders. The maintainer-dispatched test improver
+runs from `main` and may open one draft PR changing only
+`tests/startup-guards.ps1`, after running the existing startup checks. Both
+retain read-only agent jobs, threat detection and their existing AI-credit/time
+limits. They cannot merge, deploy or update Azure Boards; Boards remains
+authoritative for acceptance. The separately dispatched PR-review workflow
+remains preview-only while its diff integrity restriction is unresolved.
+Native automatic Copilot review is advisory and does not replace required
+human approval or Azure Pipelines CI. Only synthetic, non-sensitive repository
+context is permitted; never include secrets or customer data. A successful
+agent job is not proof of a published comment, a created PR or passing
+independent tests: inspect the actual output.
 
 ## Rollout blockers
 

@@ -1,6 +1,6 @@
 ---
 name: Contoso University Backend Test Improver
-description: Preview one draft pull request for a University API startup regression test.
+description: Propose one draft pull request for a University API startup regression test.
 on:
   workflow_dispatch:
   roles: [admin, maintain]
@@ -13,7 +13,9 @@ permissions:
   copilot-requests: write
 checkout:
   ref: ${{ github.event.repository.default_branch }}
-engine: copilot
+engine:
+  id: copilot
+  args: ["--assisted-approval"]
 timeout-minutes: 15
 max-turns: 12
 max-ai-credits: 8
@@ -30,7 +32,7 @@ tools:
     mode: local
     toolsets: [pull_requests]
 safe-outputs:
-  staged: true
+  staged: false
   create-issue: false
   report-issues: false
   report-failure-as-issue: false
@@ -63,8 +65,8 @@ Do not change application code, dependencies or existing assertions. To
 validate the patch, submit exactly `pwsh -NoLogo -NoProfile -File tests/startup-guards.ps1`
 as a standalone shell call. Do not add command chaining, redirections, or
 toolchain probes. Use the result from that call and inspect the scope with
-a separate `git diff` call. If validation passes, request one staged
-draft PR preview with the exact command and observed result. The agent's
+a separate `git diff` call. If validation passes, request one
+draft PR with the exact command and observed result. The agent's
 report is not an independent test result. Report existing `AB#` traceability
 as context; never create or change Boards work. Emit `noop` for no useful
 change or `report_incomplete` if validation cannot run. Never approve or merge.

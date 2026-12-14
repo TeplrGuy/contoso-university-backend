@@ -30,7 +30,9 @@ jobs:
 
       - pwsh: |
           $project = '.\src\ContosoUniversity.API\ContosoUniversity.API.csproj'
-          dotnet build $project -c Release
+          dotnet restore $project --configfile .\build\nuget-audit.config --force-evaluate -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=high '-p:WarningsAsErrors=NU1900%3BNU1903%3BNU1904%3BNU1905'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build $project -c Release --no-restore
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet publish $project -c Release --no-build -o $env:BASELINE_OUTPUT
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -54,6 +56,108 @@ jobs:
           failTaskOnMissingResultsFile: true
           publishRunAttachments: false
 
+      - pwsh: |
+          .\tests\nuget-audit-regression-checks.ps1
+          exit 0
+        displayName: Verify NuGet audit rejects vulnerable packages and missing advisory data
+
+      - pwsh: |
+          $project = '.\tests\ContosoUniversity.StartupTests\ContosoUniversity.StartupTests.csproj'
+          dotnet restore $project --configfile .\build\nuget-audit.config --force-evaluate -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=high '-p:WarningsAsErrors=NU1900%3BNU1903%3BNU1904%3BNU1905'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build $project -c Release --no-restore -o $env:TEST_BUNDLE
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item -LiteralPath $env:BASELINE_OUTPUT -Destination (Join-Path $env:TEST_BUNDLE 'api') -Recurse
+        displayName: Build VSTest bundle for the default environment guard
+        env:
+          BASELINE_OUTPUT: $(Build.ArtifactStagingDirectory)\backend
+          TEST_BUNDLE: $(Build.ArtifactStagingDirectory)\startup-tests
+
+      - pwsh: |
+          $assembly = Join-Path $env:TEST_BUNDLE 'ContosoUniversity.StartupTests.dll'
+          dotnet vstest $assembly "/TestAdapterPath:$env:TEST_BUNDLE" "/ResultsDirectory:$env:AGENT_TEMPDIRECTORY" '/Logger:trx;LogFileName=contoso-startup-vstest.trx' -- RunConfiguration.TreatNoTestsAsError=true
+          exit $LASTEXITCODE
+        displayName: Run discoverable API startup test
+        env:
+          TEST_BUNDLE: $(Build.ArtifactStagingDirectory)\startup-tests
+
+      - task: PublishTestResults@2
+        displayName: Publish discoverable API startup test result
+        condition: succeededOrFailed()
+        inputs:
+          testResultsFormat: VSTest
+          searchFolder: $(Agent.TempDirectory)
+          testResultsFiles: contoso-startup-vstest.trx
+          testRunTitle: Contoso University API Startup Safety
+          failTaskOnFailedTests: true
+          failTaskOnFailureToPublishResults: true
+          failTaskOnMissingResultsFile: true
+          publishRunAttachments: false
+
       - publish: $(Build.ArtifactStagingDirectory)\backend
         artifact: backend-local-baseline-$(Build.BuildId)
         displayName: Publish backend baseline, not a deployment artifact
+
+      - publish: $(Build.ArtifactStagingDirectory)\startup-tests
+        artifact: backend-startup-tests
+        displayName: Publish CI-only VSTest bundle, not a deployment artifact
+
+      - pwsh: |
+          python -m unittest discover -s tests -p test_verify_package.py -v
+          exit $LASTEXITCODE
+        displayName: Test backend package integrity verifier
+
+      - pwsh: |
+          $ErrorActionPreference = 'Stop'
+          $output = New-Item -ItemType Directory -Path $env:PACKAGE_OUTPUT
+          $archive = Join-Path $output.FullName "backend-$env:BUILD_BUILDID.zip"
+          [IO.Compression.ZipFile]::CreateFromDirectory($env:BASELINE_OUTPUT, $archive)
+          $zip = [IO.Compression.ZipFile]::OpenRead($archive)
+          try {
+            foreach ($name in 'ContosoUniversity.API.dll', 'ContosoUniversity.API.runtimeconfig.json') {
+              if ($null -eq $zip.GetEntry($name)) { throw "Missing application file at ZIP root: $name" }
+            }
+          } finally {
+            $zip.Dispose()
+          }
+          python .\build\verify_package.py --archive $archive --publish-directory $env:BASELINE_OUTPUT
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [ordered]@{
+            application = 'backend'
+            buildId = $env:BUILD_BUILDID
+            sourceVersion = $env:BUILD_SOURCEVERSION
+            archive = Split-Path -Leaf $archive
+            sha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+            releaseEligible = $false
+          } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $output.FullName 'manifest.json') -Encoding utf8
+        displayName: Verify backend ZIP and record build metadata
+        env:
+          BASELINE_OUTPUT: $(Build.ArtifactStagingDirectory)\backend
+          PACKAGE_OUTPUT: $(Build.ArtifactStagingDirectory)\backend-package-validation
+
+      - publish: $(Build.ArtifactStagingDirectory)\backend-package-validation
+        artifact: backend-package-validation-$(Build.BuildId)
+        displayName: Publish backend packaging validation, not a deployment artifact
+
+  - job: TestPlansRunnerValidation
+    displayName: Verify Test Plans runner dependencies
+    dependsOn: BackendBaseline
+    timeoutInMinutes: 15
+    steps:
+      - checkout: none
+
+      - download: current
+        artifact: backend-startup-tests
+
+      - template: build/test-plans-runtime.yml
+
+      - task: VSTest@3
+        displayName: Verify startup bundle on Test Plans runner
+        inputs:
+          testSelector: testAssemblies
+          testAssemblyVer2: '**\ContosoUniversity.StartupTests.dll'
+          searchFolder: '$(Pipeline.Workspace)\backend-startup-tests'
+          vsTestVersion: toolsInstaller
+          failOnMinTestsNotRun: true
+          minimumExpectedTests: 1
+          testRunTitle: Contoso University Test Plans Runner Validation

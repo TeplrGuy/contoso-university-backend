@@ -1,7 +1,8 @@
 param(
     [string]$Assembly = (Join-Path $PSScriptRoot '..\src\ContosoUniversity.API\bin\Release\net10.0\ContosoUniversity.API.dll'),
     [string]$DotnetPath = (Get-Command dotnet -CommandType Application -TotalCount 1).Source,
-    [string]$JUnitReport
+    [string]$JUnitReport,
+    [switch]$DefaultEnvironmentOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,7 +45,20 @@ function Assert-StartupRejected {
 
         $output = $stdout.GetAwaiter().GetResult() + $stderr.GetAwaiter().GetResult()
         if ($process.ExitCode -ne 1 -or -not $output.Contains($Expected)) {
-            throw "$Name did not return the expected safe startup rejection (exit $($process.ExitCode))."
+            $diagnostic = ''
+            if ($Name -eq 'Default non-Development is closed') {
+                if ($output -match '(?im)^\s*You must install or update \.NET to run this application') {
+                    $diagnostic = 'The .NET runtime required by the API is unavailable.'
+                } elseif ($output -match '(?im)^\s*Unhandled exception\. ([A-Za-z0-9_.+]+)') {
+                    $diagnostic = "The API process threw $($Matches[1])."
+                } elseif ($output -match '(?im)^\s*A fatal error was encountered\.') {
+                    $diagnostic = 'The .NET host encountered a fatal startup error.'
+                } else {
+                    $diagnostic = "Unexpected startup output was suppressed for safety (expected message observed: $($output.Contains($Expected)); characters: $($output.Length))."
+                }
+                $diagnostic = " Diagnostic: $diagnostic"
+            }
+            throw "$Name did not return the expected safe startup rejection (exit $($process.ExitCode)).$diagnostic"
         }
 
         if ($MustNotContain -and $output.Contains($MustNotContain)) {
@@ -94,6 +108,13 @@ $cases = @(
         MustNotContain = 'test-secret-marker'
     }
 )
+
+if ($DefaultEnvironmentOnly) {
+    $cases = @($cases | Where-Object Name -eq 'Default non-Development is closed')
+    if ($cases.Count -ne 1) {
+        throw 'Expected exactly one default environment startup guard.'
+    }
+}
 
 $failures = 0
 if ($JUnitReport) {
