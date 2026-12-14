@@ -50,6 +50,13 @@ public sealed class AzureDevHostingTests
             Assert.IsFalse(AzureDevHosting.IsValid(config, "AzureDev", new(Connection + suffix)), suffix);
         config["Authentication:Audience"] = "https://management.azure.com/";
         Assert.IsFalse(AzureDevHosting.IsValid(config, "AzureDev", new(Connection)));
+        config["Authentication:Audience"] = "db36f240-838a-4ef2-839a-ed3fb19eab0e";
+        config["AZURE_CLIENT_ID"] = Client;
+        Assert.IsTrue(AzureDevHosting.IsValid(config, "AzureDev", new(Connection + $";User ID={Client}")));
+        Assert.IsFalse(AzureDevHosting.IsValid(config, "AzureDev", new(Connection)));
+        Assert.IsFalse(AzureDevHosting.IsValid(config, "AzureDev", new(Connection + ";User ID=00000000-0000-0000-0000-000000000001")));
+        config["AZURE_CLIENT_ID"] = "invalid";
+        Assert.IsFalse(AzureDevHosting.IsValid(config, "AzureDev", new(Connection + ";User ID=invalid")));
     }
 
     [TestMethod]

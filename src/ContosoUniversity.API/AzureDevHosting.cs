@@ -31,8 +31,16 @@ public static class AzureDevHosting
             !new[] { "master", "model", "msdb", "tempdb" }.Contains(sql.InitialCatalog, StringComparer.OrdinalIgnoreCase) &&
             sql.Authentication == SqlAuthenticationMethod.ActiveDirectoryManagedIdentity &&
             sql.Encrypt == SqlConnectionEncryptOption.Mandatory && !sql.TrustServerCertificate &&
-            !sql.IntegratedSecurity && sql.UserID.Length == 0 && sql.Password.Length == 0 &&
+            !sql.IntegratedSecurity && IsSqlIdentityConfigured(configuration, sql.UserID) && sql.Password.Length == 0 &&
             sql.AttachDBFilename.Length == 0 && sql.FailoverPartner.Length == 0;
+    }
+
+    private static bool IsSqlIdentityConfigured(IConfiguration configuration, string userId)
+    {
+        var clientId = configuration["AZURE_CLIENT_ID"];
+        return string.IsNullOrEmpty(clientId) && userId.Length == 0 ||
+            Guid.TryParse(clientId, out var identity) && identity != Guid.Empty &&
+            Guid.TryParse(userId, out var selectedIdentity) && selectedIdentity == identity;
     }
 
     public static void AddAuthentication(IServiceCollection services, IConfiguration configuration)

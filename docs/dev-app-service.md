@@ -15,15 +15,20 @@ integration may reach the backend. Do not configure cloud `Development`.
 |---|---|
 | `ASPNETCORE_ENVIRONMENT` | `AzureDev` |
 | `Hosting__Mode` | `AzureDev` |
-| `Authentication__TenantId` | Verified Entra directory GUID |
-| `Authentication__Audience` | Dedicated backend API's exact token `aud` |
+| `Authentication__TenantId` | `16b3c013-d300-468d-ac64-7eda0820b6d3` |
+| `Authentication__Audience` | `db36f240-838a-4ef2-839a-ed3fb19eab0e` (approved dedicated API, v2 tokens) |
 | `Authentication__FrontendClientId` | Frontend system-assigned MI's application/client ID, **not** principal/object ID |
 | `Database__ExpectedName` | Exact approved synthetic Dev SQL database name |
-| `ConnectionStrings__ContosoUniversityAPIContext` | `Server=tcp:<server>.database.windows.net,1433;Database=<database>;Authentication=Active Directory Managed Identity;Encrypt=True;TrustServerCertificate=False` |
+| `AZURE_CLIENT_ID` | SQL UAMI client ID when selecting the approved user-assigned SQL identity; absent for system-assigned SQL identity |
+| `ConnectionStrings__ContosoUniversityAPIContext` | `Server=tcp:<server>.database.windows.net,1433;Database=<database>;Authentication=Active Directory Managed Identity;User Id=<SQL-UAMI-clientId>;Encrypt=True;TrustServerCertificate=False` |
 
 Use the connection string as an app setting with the name above. Do not use
 App Service's SQL connection-string type, which can select a different
-configuration key. No credentials or user-assigned identity IDs are accepted.
+configuration key. No credentials are accepted. For the approved SQL UAMI,
+`AZURE_CLIENT_ID` and connection `User Id` must both be valid, matching GUIDs.
+That UAMI must actually be attached to this backend App Service. For a
+system-assigned SQL identity, omit both settings. A partially configured or
+mismatched identity is rejected; no `DefaultAzureCredential` fallback exists.
 Invalid settings fail before any listener starts; values are not printed.
 Dev mode never runs `EnsureCreated`, a migration, or a seed on startup.
 
@@ -38,7 +43,7 @@ registrations, identities, role assignments or grants.
 Frontend settings:
 
 - `Api__BaseUrl=https://<backend-private-host>/` (trailing slash).
-- `Api__Scope=api://<dedicated-backend-application-client-id>/.default`.
+- `Api__Scope=api://db36f240-838a-4ef2-839a-ed3fb19eab0e/.default`.
 - `ASPNETCORE_ENVIRONMENT=AzureDev`, `Hosting__Mode=AzureDev`.
 
 The frontend obtains a system-assigned MI token server-side and sends
@@ -81,7 +86,8 @@ Execution order:
    optional single synthetic instructor/department/course/student/enrollment.
    The first seed rejects nonempty tables; later executions are no-ops.
 3. `003-dev-runtime-access.sql`: additionally set
-   `BackendClientId=<backend-system-MI-clientId>` (not principal/object ID,
+   `BackendClientId=<selected-backend-SQL-MI-clientId>` (not principal/object ID
+   or the API registration client ID,
    per current `CREATE USER` documentation, section K).
    Creates only the contained SQL user, without directory lookup, and grants
    SELECT on the five application tables. It denies writes and schema

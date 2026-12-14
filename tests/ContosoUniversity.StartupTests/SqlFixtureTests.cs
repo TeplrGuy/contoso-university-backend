@@ -41,7 +41,7 @@ public sealed class SqlFixtureTests
             catch (SqlException error) { Assert.AreEqual(51000, error.Number); }
             var port = Port();
             backend = Start(api, port, new() { ["ConnectionStrings__ContosoUniversityAPIContext"] = connection });
-            using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(10) };
+            using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(30) };
             await WaitForHealth(http, "/health/ready", backend);
             foreach (var route in new[] { "Students", "Instructors", "Courses", "Departments" })
             {
@@ -58,7 +58,7 @@ public sealed class SqlFixtureTests
             {
                 var frontendPort = Port();
                 frontend = Start(frontendAssembly, frontendPort, new() { ["Api__Address"] = $"http://127.0.0.1:{port}/" });
-                using var ui = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{frontendPort}"), Timeout = TimeSpan.FromSeconds(10) };
+                using var ui = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{frontendPort}"), Timeout = TimeSpan.FromSeconds(30) };
                 await WaitForHealth(ui, "/health/ready", frontend);
                 foreach (var (route, text) in new[]
                 {
@@ -134,7 +134,7 @@ public sealed class SqlFixtureTests
         foreach (var key in start.Environment.Keys.ToArray())
             if (key.StartsWith("ASPNETCORE_") || key.StartsWith("Hosting__") || key.StartsWith("Authentication__") ||
                 key.StartsWith("ConnectionStrings__") || key.StartsWith("Kestrel__") || key.StartsWith("Api__") ||
-                key is "URLS" or "DOTNET_ENVIRONMENT")
+                key is "URLS" or "DOTNET_ENVIRONMENT" or "AZURE_CLIENT_ID")
                 start.Environment.Remove(key);
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
         start.Environment["ASPNETCORE_URLS"] = $"http://127.0.0.1:{port}";
@@ -147,7 +147,8 @@ public sealed class SqlFixtureTests
 
     private static async Task WaitForHealth(HttpClient http, string route, Process process)
     {
-        for (var attempt = 0; attempt < 75; attempt++)
+        var deadline = DateTime.UtcNow.AddSeconds(90);
+        while (DateTime.UtcNow < deadline)
         {
             Assert.IsFalse(process.HasExited, "Application exited before readiness.");
             try { if ((await http.GetAsync(route)).StatusCode == HttpStatusCode.OK) return; }

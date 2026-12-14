@@ -12,7 +12,7 @@ $start.UseShellExecute = $false
 $start.RedirectStandardOutput = $true
 $start.RedirectStandardError = $true
 foreach ($key in @($start.Environment.Keys)) {
-    if ($key -match '^(ASPNETCORE_|DOTNET_ENVIRONMENT|Hosting__|Authentication__|ConnectionStrings__|Kestrel__|URLS$)') {
+    if ($key -match '^(ASPNETCORE_|DOTNET_ENVIRONMENT|Hosting__|Authentication__|ConnectionStrings__|Kestrel__|URLS$|AZURE_CLIENT_ID$)') {
         $start.Environment.Remove($key) | Out-Null
     }
 }
