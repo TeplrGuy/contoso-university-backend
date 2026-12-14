@@ -23,9 +23,7 @@ network: {}
 steps:
   - uses: actions/setup-dotnet@2016bd2012dba4e32de620c46fe006a3ac9f0602 # v5.0.1
     with:
-      dotnet-version: |
-        6.0.428
-        10.0.405
+      dotnet-version: '10.0.405'
   - run: dotnet build src/ContosoUniversity.API/ContosoUniversity.API.csproj -c Release
 tools:
   bash: ["git diff", "git status --short", "pwsh -NoLogo -NoProfile -File tests/startup-guards.ps1"]

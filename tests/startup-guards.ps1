@@ -1,5 +1,5 @@
 param(
-    [string]$Assembly = (Join-Path $PSScriptRoot '..\src\ContosoUniversity.API\bin\Release\net6.0\ContosoUniversity.API.dll'),
+    [string]$Assembly = (Join-Path $PSScriptRoot '..\src\ContosoUniversity.API\bin\Release\net10.0\ContosoUniversity.API.dll'),
     [string]$DotnetPath = (Get-Command dotnet -CommandType Application -TotalCount 1).Source,
     [string]$JUnitReport,
     [switch]$DefaultEnvironmentOnly
