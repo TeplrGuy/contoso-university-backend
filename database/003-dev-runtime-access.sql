@@ -1,11 +1,11 @@
--- SQLCMD inputs: DatabaseName and BackendPrincipalObjectId (system-assigned MI principalId, NOT clientId).
+-- SQLCMD inputs: DatabaseName and BackendClientId (system-assigned MI clientId, NOT principalId).
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 IF DB_NAME() <> N'$(DatabaseName)' OR DB_NAME() IN (N'master', N'model', N'msdb', N'tempdb')
     THROW 51000, 'Explicit Dev database does not match the current database.', 1;
-DECLARE @principal uniqueidentifier = TRY_CONVERT(uniqueidentifier, N'$(BackendPrincipalObjectId)');
+DECLARE @principal uniqueidentifier = TRY_CONVERT(uniqueidentifier, N'$(BackendClientId)');
 IF @principal IS NULL OR @principal = '00000000-0000-0000-0000-000000000000'
-    THROW 51004, 'A verified backend system-assigned principal object ID is required.', 1;
+    THROW 51004, 'A verified backend system-assigned identity client ID is required.', 1;
 DECLARE @sid binary(16) = CONVERT(binary(16), @principal);
 BEGIN TRANSACTION;
 IF EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'contoso-university-backend-runtime' AND (sid <> @sid OR type <> 'E'))

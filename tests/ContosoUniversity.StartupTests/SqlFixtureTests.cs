@@ -98,7 +98,11 @@ public sealed class SqlFixtureTests
 
     private static async Task LocalDb(params string[] args)
     {
-        var start = new ProcessStartInfo("SqlLocalDB.exe") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        var executable = new[] { "170", "160", "150", "140", "130" }
+            .Select(version => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                "Microsoft SQL Server", version, "Tools", "Binn", "SqlLocalDB.exe"))
+            .FirstOrDefault(File.Exists) ?? "SqlLocalDB.exe";
+        var start = new ProcessStartInfo(executable) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         foreach (var arg in args) start.ArgumentList.Add(arg);
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();

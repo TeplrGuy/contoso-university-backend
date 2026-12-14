@@ -81,7 +81,8 @@ Execution order:
    optional single synthetic instructor/department/course/student/enrollment.
    The first seed rejects nonempty tables; later executions are no-ops.
 3. `003-dev-runtime-access.sql`: additionally set
-   `BackendPrincipalObjectId=<backend-system-MI-principalId>`.
+   `BackendClientId=<backend-system-MI-clientId>` (not principal/object ID,
+   per current `CREATE USER` documentation, section K).
    Creates only the contained SQL user, without directory lookup, and grants
    SELECT on the five application tables. It denies writes and schema
    creation/alteration. It rejects an existing mismatched principal.
